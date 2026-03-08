@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0D47A1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="מגן" />
+  <link rel="manifest" href="manifest.json" />
+  <title>מגן – שלח מיקום</title>
+  <style>
+    /* ── Reset & Variables ── */
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+    :root {
+      --primary:       #1565C0;
+      --primary-dark:  #0D47A1;
+      --success:       #2E7D32;
+      --success-mid:   #388E3C;
+      --success-light: #4CAF50;
+      --danger:        #B71C1C;
+      --danger-mid:    #C62828;
+      --danger-light:  #E53935;
+      --bg:            #ECEFF1;
+      --surface:       #FFFFFF;
+      --text:          #1A1A2E;
+      --text-muted:    #6B7280;
+      --border:        #E0E0E0;
+      --radius-lg:     18px;
+      --radius-md:     12px;
+      --shadow:        0 2px 8px rgba(0,0,0,.10);
+      --shadow-md:     0 4px 20px rgba(0,0,0,.15);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Screens ── */
+    .screen { display:none; min-height:100vh; flex-direction:column; }
+    .screen.active { display:flex; }
+
+    /* ── App Bar ── */
+    .app-bar {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 10px rgba(0,0,0,.3);
+      position: sticky;
+      top: 0;
+      z-index: 60;
+    }
+    .app-bar-title {
+      font-size: 22px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      letter-spacing: -.3px;
+    }
+    .app-bar-title small {
+      font-size: 12px;
+      font-weight: 400;
+      opacity: .75;
+      margin-top: 2px;
+    }
+    .icon-btn {
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      background: rgba(255,255,255,.18);
+      border: none;
+      color: #fff;
+      font-size: 20px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .15s;
+    }
+    .icon-btn:hover { background: rgba(255,255,255,.28); }
+
+    /* ── Page scroll area ── */
+    .page {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      max-width: 500px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--primary);
+      margin-bottom: 12px;
+    }
+
+    /* ── Data row ── */
+    .data-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .data-row:last-child { border-bottom: none; }
+    .d-icon  { font-size: 19px; width: 28px; text-align: center; flex-shrink: 0; }
+    .d-label { font-size: 13px; color: var(--text-muted); flex: 1; }
+    .d-val   { font-size: 14px; font-weight: 600; direction: ltr; text-align: left; }
+
+    /* ── Status dot ── */
+    .dot {
+      display: inline-block;
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      vertical-align: middle;
+      margin-left: 5px;
+    }
+    .dot-green  { background:#4CAF50; box-shadow:0 0 5px #4CAF50; }
+    .dot-yellow { background:#FFC107; }
+    .dot-red    { background:#F44336; }
+
+    /* ── Compass ── */
+    .compass-wrap {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 6px 0 4px;
+    }
+    .compass-disc {
+      width: 88px; height: 88px;
+      border-radius: 50%;
+      border: 2.5px solid var(--border);
+      background: radial-gradient(circle at 40% 35%, #fff 60%, #EEF2FF);
+      position: relative;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: inset 0 1px 4px rgba(0,0,0,.08), 0 2px 6px rgba(0,0,0,.1);
+    }
+    .c-label {
+      position: absolute;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .c-n { top: 4px;  left: 50%; transform: translateX(-50%); color: var(--danger-mid); }
+    .c-s { bottom: 4px; left: 50%; transform: translateX(-50%); }
+    .c-e { left: 4px;  top: 50%; transform: translateY(-50%); }
+    .c-w { right: 4px; top: 50%; transform: translateY(-50%); }
+
+    #compassNeedle { transition: transform .25s ease; }
+
+    .compass-info { flex: 1; }
+    .c-dir  { font-size: 30px; font-weight: 800; line-height: 1; color: var(--text); }
+    .c-deg  { font-size: 14px; color: var(--text-muted); margin-top: 4px; }
+    .c-mag  { font-size: 12px; color: var(--text-muted); margin-top: 6px; display:none; }
+
+    .perm-btn {
+      width: 100%; margin-top: 10px;
+      padding: 11px; background: var(--primary);
+      color: #fff; border: none; border-radius: var(--radius-md);
+      font-size: 14px; font-weight: 600;
+      cursor: pointer; font-family: inherit;
+    }
+
+    /* ── Action buttons ── */
+    .action-buttons { display: flex; flex-direction: column; gap: 14px; }
+
+    .action-btn {
+      border: none;
+      border-radius: 22px;
+      padding: 0 22px;
+      min-height: 120px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      cursor: pointer;
+      color: #fff;
+      font-family: inherit;
+      text-align: right;
+      position: relative;
+      overflow: hidden;
+      transition: transform .12s, box-shadow .12s;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .action-btn:active { transform: scale(.965); }
+
+    .btn-ok {
+      background: linear-gradient(135deg, var(--success), var(--success-light));
+      box-shadow: 0 6px 24px rgba(46,125,50,.40);
+    }
+    .btn-emergency {
+      background: linear-gradient(135deg, var(--danger), var(--danger-light));
+      animation: pulse-red 2s ease-in-out infinite;
+    }
+    @keyframes pulse-red {
+      0%,100% { box-shadow: 0 6px 24px rgba(183,28,28,.40); }
+      50%      { box-shadow: 0 6px 40px rgba(183,28,28,.70); }
+    }
+    .btn-icon { font-size: 52px; flex-shrink: 0; filter: drop-shadow(0 2px 4px rgba(0,0,0,.25)); }
+    .btn-content { display: flex; flex-direction: column; text-align: right; }
+    .btn-title { font-size: 20px; font-weight: 800; line-height: 1.25; }
+    .btn-sub   { font-size: 13px; opacity: .88; margin-top: 5px; line-height: 1.4; }
+
+    /* ── Warning banner ── */
+    .warn-banner {
+      background: #FFF8E1; border: 1px solid #FFD54F;
+      border-radius: var(--radius-md); padding: 12px 14px;
+      font-size: 13px; color: #E65100; display: none;
+    }
+
+    /* ── Footer ── */
+    .app-footer {
+      text-align: center; font-size: 11px;
+      color: var(--text-muted); padding: 14px;
+    }
+
+    /* ────────────────── SETTINGS ────────────────── */
+    .s-page {
+      flex: 1; padding: 16px; overflow-y: auto;
+      max-width: 500px; width: 100%; margin: 0 auto;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .s-section {
+      background: var(--surface); border-radius: var(--radius-lg);
+      padding: 16px; box-shadow: var(--shadow);
+    }
+    .s-title { font-size: 15px; font-weight: 700; color: var(--primary); margin-bottom: 14px; }
+
+    .contact-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .contact-row:last-child { border-bottom: none; }
+    .c-name  { font-weight: 600; font-size: 15px; }
+    .c-phone { font-size: 13px; color: var(--text-muted); direction: ltr; }
+    .del-btn {
+      width: 36px; height: 36px; flex-shrink: 0;
+      background: #FFEBEE; border: none; border-radius: 50%;
+      color: var(--danger); font-size: 15px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .form-field {
+      width: 100%; padding: 13px 14px;
+      border: 1.5px solid var(--border); border-radius: var(--radius-md);
+      font-size: 15px; font-family: inherit; outline: none;
+      transition: border-color .2s; text-align: right;
+      background: var(--surface); color: var(--text);
+      margin-bottom: 10px;
+    }
+    .form-field:focus { border-color: var(--primary); }
+    .form-field[dir=ltr] { text-align: left; }
+
+    .add-form-btn {
+      width: 100%; padding: 13px;
+      background: var(--primary); color: #fff;
+      border: none; border-radius: var(--radius-md);
+      font-size: 16px; font-weight: 700;
+      cursor: pointer; font-family: inherit;
+    }
+
+    .no-contacts {
+      text-align: center; padding: 16px;
+      color: var(--text-muted); font-size: 14px;
+    }
+
+    /* ────────────────── MODAL ────────────────── */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.6); z-index: 200;
+      align-items: flex-end;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-sheet {
+      background: var(--surface);
+      border-radius: 26px 26px 0 0;
+      padding: 20px 20px 36px;
+      width: 100%; max-width: 500px;
+      margin: 0 auto;
+      max-height: 92vh; overflow-y: auto;
+    }
+    .modal-handle {
+      width: 38px; height: 4px;
+      background: var(--border); border-radius: 2px;
+      margin: 0 auto 18px;
+    }
+    .modal-type-title { font-size: 22px; font-weight: 800; margin-bottom: 12px; }
+    .modal-ok-style .modal-type-title   { color: var(--success); }
+    .modal-sos-style .modal-type-title  { color: var(--danger); }
+
+    .msg-preview {
+      background: #F5F7FA; border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px; font-size: 13px;
+      line-height: 1.9; white-space: pre-line;
+      direction: rtl; max-height: 200px;
+      overflow-y: auto; margin-bottom: 16px;
+    }
+
+    .contacts-send-title {
+      font-size: 13px; color: var(--text-muted); margin-bottom: 10px;
+    }
+    .send-pair {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 8px; margin-bottom: 10px;
+    }
+    .send-pair-label {
+      font-size: 12px; font-weight: 600;
+      color: var(--text-muted); margin-bottom: 4px;
+    }
+    .sbtn {
+      display: flex; align-items: center; justify-content: center;
+      gap: 6px; padding: 13px 8px;
+      border-radius: var(--radius-md);
+      font-size: 14px; font-weight: 600;
+      text-decoration: none; color: #fff;
+      border: none; cursor: pointer; font-family: inherit;
+    }
+    .sbtn-sms   { background: #1565C0; }
+    .sbtn-wa    { background: #25D366; }
+    .sbtn-share {
+      width: 100%; background: var(--primary-dark);
+      margin-top: 6px; padding: 15px; font-size: 16px;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .close-modal-btn {
+      width: 100%; margin-top: 10px;
+      padding: 14px; background: var(--bg);
+      border: none; border-radius: var(--radius-md);
+      font-size: 15px; font-weight: 600;
+      cursor: pointer; font-family: inherit; color: var(--text);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════ MAIN SCREEN ═══════════════ -->
+<div id="mainScreen" class="screen active">
+
+  <div class="app-bar">
+    <div class="app-bar-title">
+      🛡️ מגן
+      <small>דיווח מיקום</small>
+    </div>
+    <button class="icon-btn" onclick="showScreen('settingsScreen')" title="הגדרות">⚙️</button>
+  </div>
+
+  <div class="page">
+
+    <!-- GPS Card -->
+    <div class="card">
+      <div class="card-title">📍 מיקום GPS</div>
+
+      <div class="data-row">
+        <span class="d-icon">📡</span>
+        <span class="d-label">סטטוס</span>
+        <span id="gpsStatus" class="d-val"><span class="dot dot-yellow"></span> ממתין...</span>
+      </div>
+      <div class="data-row">
+        <span class="d-icon">🌐</span>
+        <span class="d-label">קואורדינטות</span>
+        <span id="coordsDisplay" class="d-val">—</span>
+      </div>
+      <div class="data-row">
+        <span class="d-icon">🎯</span>
+        <span class="d-label">דיוק</span>
+        <span id="accuracyDisplay" class="d-val">—</span>
+      </div>
+    </div>
+
+    <!-- Compass Card -->
+    <div class="card">
+      <div class="card-title">🧭 מצפן ושדה מגנטי</div>
+
+      <div class="compass-wrap">
+        <!-- Visual compass disc -->
+        <div class="compass-disc">
+          <span class="c-label c-n">N</span>
+          <span class="c-label c-s">S</span>
+          <span class="c-label c-e">W</span>
+          <span class="c-label c-w">E</span>
+          <svg id="compassNeedle" width="54" height="54" viewBox="0 0 54 54">
+            <!-- Red tip = north -->
+            <polygon points="27,5 31,27 27,32 23,27"  fill="#E53935"/>
+            <polygon points="27,32 31,27 27,49 23,27" fill="#9E9E9E"/>
+            <circle cx="27" cy="27" r="3.5" fill="#333"/>
+          </svg>
+        </div>
+
+        <!-- Text info -->
+        <div class="compass-info">
+          <div id="cDirText" class="c-dir">—</div>
+          <div id="cDegText" class="c-deg">ממתין לנתונים...</div>
+          <div id="cMagText" class="c-mag"></div>
+        </div>
+      </div>
+
+      <div id="compassPermArea" style="display:none">
+        <button class="perm-btn" onclick="requestCompassPermission()">
+          🔓 אפשר גישה למצפן (נדרש ב-iPhone)
+        </button>
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="action-buttons">
+      <button class="action-btn btn-ok" onclick="handleAction('ok')">
+        <span class="btn-icon">✅</span>
+        <div class="btn-content">
+          <span class="btn-title">הכל בסדר אצלי</span>
+          <span class="btn-sub">נתוני המיקום שלי מצורפים</span>
+        </div>
+      </button>
+
+      <button class="action-btn btn-emergency" onclick="handleAction('emergency')">
+        <span class="btn-icon">🆘</span>
+        <div class="btn-content">
+          <span class="btn-title">מצב חרום!</span>
+          <span class="btn-sub">זקוק לעזרה – נתוני המיקום מצורפים</span>
+        </div>
+      </button>
+    </div>
+
+    <!-- Warning if no contacts -->
+    <div id="noContactsBanner" class="warn-banner">
+      ⚠️ טרם הוגדרו אנשי קשר. לחץ ⚙️ להוספת מספרי טלפון.
+    </div>
+
+  </div><!-- /page -->
+
+  <div class="app-footer">מגן • אפליקציית דיווח מיקום לחירום v1.0</div>
+</div>
+
+
+<!-- ═══════════════ SETTINGS SCREEN ═══════════════ -->
+<div id="settingsScreen" class="screen">
+
+  <div class="app-bar">
+    <div class="app-bar-title">⚙️ הגדרות</div>
+    <button class="icon-btn" onclick="showScreen('mainScreen')">✕</button>
+  </div>
+
+  <div class="s-page">
+
+    <div class="s-section">
+      <div class="s-title">📱 אנשי קשר לשליחה</div>
+      <div id="settingsContactsList">
+        <p class="no-contacts">לא הוגדרו אנשי קשר עדיין</p>
+      </div>
+    </div>
+
+    <div class="s-section">
+      <div class="s-title">➕ הוסף איש קשר</div>
+      <input type="text" id="newName"  class="form-field" placeholder="שם (לדוגמה: מפקד פלוגה, אחות, חבר)">
+      <input type="tel"  id="newPhone" class="form-field" placeholder="+972501234567 או 0501234567" dir="ltr">
+      <button class="add-form-btn" onclick="addContact()">+ הוסף איש קשר</button>
+    </div>
+
+    <div class="s-section">
+      <div class="s-title">ℹ️ הוראות שימוש</div>
+      <p style="font-size:14px;line-height:1.9;color:#555">
+        <strong>1.</strong> הוסף את מספרי הטלפון שתרצה לדווח אליהם<br>
+        <strong>2.</strong> חזור למסך הראשי<br>
+        <strong>3.</strong> ודא ש-GPS פעיל ✓<br>
+        <strong>4.</strong> לחץ על הכפתור המתאים לשליחת מיקום<br><br>
+        <strong>💬 SMS</strong> – שולח הודעת טקסט עם קישור ל-Google Maps<br>
+        <strong>📱 WhatsApp</strong> – שולח הודעה ב-WhatsApp<br>
+        <strong>📤 שתף</strong> – פותח תפריט שיתוף של הטלפון
+      </p>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ═══════════════ SEND MODAL ═══════════════ -->
+<div id="sendModal" class="modal-backdrop" onclick="onBackdropClick(event)">
+  <div class="modal-sheet" id="modalSheet">
+    <div class="modal-handle"></div>
+    <div id="modalTitle" class="modal-type-title"></div>
+    <div id="msgPreview"  class="msg-preview"></div>
+
+    <div id="sendContactsArea">
+      <!-- built by JS -->
+    </div>
+
+    <button id="shareBtn" class="sbtn sbtn-share" onclick="shareMsg()" style="display:none">
+      📤 שתף דרך כל האפליקציות
+    </button>
+    <button class="close-modal-btn" onclick="closeModal()">סגור</button>
+  </div>
+</div>
+
+
+<script>
+/* ============================================================
+   STATE
+   ============================================================ */
+let gpsLat = null, gpsLng = null, gpsAccuracy = null;
+let heading = null;
+let magX = null, magY = null, magZ = null;
+
+let contacts = [];
+let activeMsg = '';
+let activeType = '';
+
+const STORAGE_KEY = 'magen_contacts_v3';
+
+/* ============================================================
+   INIT
+   ============================================================ */
+window.addEventListener('load', () => {
+  loadContacts();
+  updateContactsWarning();
+  initGPS();
+  initCompass();
+});
+
+/* ============================================================
+   SCREEN NAV
+   ============================================================ */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if (id === 'mainScreen')    updateContactsWarning();
+  if (id === 'settingsScreen') renderSettingsContacts();
+}
+
+/* ============================================================
+   GPS
+   ============================================================ */
+function initGPS() {
+  if (!navigator.geolocation) { setGPSStatus('לא נתמך', 'red'); return; }
+
+  setGPSStatus('מאתר מיקום...', 'yellow');
+
+  navigator.geolocation.watchPosition(
+    pos => {
+      gpsLat      = pos.coords.latitude;
+      gpsLng      = pos.coords.longitude;
+      gpsAccuracy = pos.coords.accuracy;
+
+      const q = gpsAccuracy < 20 ? 'green' : gpsAccuracy < 100 ? 'yellow' : 'red';
+      setGPSStatus('פעיל ✓', q);
+
+      document.getElementById('coordsDisplay').textContent =
+        `${gpsLat.toFixed(5)}, ${gpsLng.toFixed(5)}`;
+      document.getElementById('accuracyDisplay').textContent =
+        `±${Math.round(gpsAccuracy)} מטר`;
+
+      // GPS heading fallback if compass not yet available
+      if (pos.coords.heading != null && pos.coords.heading >= 0 && heading === null) {
+        setHeading(pos.coords.heading);
+      }
+    },
+    err => {
+      const m = { 1:'אין הרשאה לגישה למיקום', 2:'אין אות GPS', 3:'פג זמן' };
+      setGPSStatus(m[err.code] || 'שגיאה', 'red');
+    },
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
+  );
+}
+
+function setGPSStatus(text, color) {
+  const cls = { green:'dot-green', yellow:'dot-yellow', red:'dot-red' };
+  document.getElementById('gpsStatus').innerHTML =
+    `<span class="dot ${cls[color]}"></span> ${text}`;
+}
+
+/* ============================================================
+   COMPASS
+   ============================================================ */
+function initCompass() {
+  if (typeof DeviceOrientationEvent === 'undefined') {
+    document.getElementById('cDegText').textContent = 'לא נתמך במכשיר זה';
+    return;
+  }
+
+  // iOS 13+ requires explicit permission
+  if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+    document.getElementById('compassPermArea').style.display = 'block';
+    document.getElementById('cDegText').textContent = 'לחץ לאישור גישה';
+  } else {
+    // Android / older Safari
+    window.addEventListener('deviceorientationabsolute', onOrientation, true);
+    window.addEventListener('deviceorientation',         onOrientation, true);
+  }
+
+  // Magnetometer API (Chromium-based Android browsers)
+  if (typeof Magnetometer !== 'undefined') {
+    try {
+      const mag = new Magnetometer({ frequency: 10 });
+      mag.addEventListener('reading', () => {
+        magX = mag.x; magY = mag.y; magZ = mag.z;
+        const str = Math.sqrt(magX*magX + magY*magY + magZ*magZ);
+        const el  = document.getElementById('cMagText');
+        el.style.display = 'block';
+        el.textContent   = `🧲 עוצמת שדה מגנטי: ${str.toFixed(1)} μT`;
+      });
+      mag.addEventListener('error', () => {});
+      mag.start();
+    } catch(e) { /* not available */ }
+  }
+}
+
+function requestCompassPermission() {
+  DeviceOrientationEvent.requestPermission()
+    .then(state => {
+      if (state === 'granted') {
+        window.addEventListener('deviceorientation', onOrientation, true);
+        document.getElementById('compassPermArea').style.display = 'none';
+      } else {
+        alert('לא ניתנה הרשאה למצפן');
+      }
+    })
+    .catch(err => alert('שגיאה: ' + err));
+}
+
+let lastHeading = null;
+function onOrientation(e) {
+  // Prevent duplicate events from both listeners
+  if (e.type === 'deviceorientation' && lastHeading !== null) return;
+
+  let h = null;
+  if (e.webkitCompassHeading != null) {
+    // iOS – true compass heading (0 = north)
+    h = e.webkitCompassHeading;
+  } else if (e.alpha != null) {
+    // Android – alpha is 0 when facing north, goes counter-clockwise
+    h = (360 - (e.alpha % 360) + 360) % 360;
+  }
+
+  if (h !== null) {
+    lastHeading = h;
+    setHeading(h);
+  }
+}
+
+function setHeading(h) {
+  heading = h;
+  const deg  = Math.round(h);
+  const dirs = ['צפון','צפון-מזרח','מזרח','דרום-מזרח','דרום','דרום-מערב','מערב','צפון-מערב'];
+  const dir  = dirs[Math.round(deg / 45) % 8];
+
+  document.getElementById('cDirText').textContent = dir;
+  document.getElementById('cDegText').textContent = `${deg}° ממצפן`;
+
+  // Rotate compass needle SVG
+  document.getElementById('compassNeedle').style.transform = `rotate(${deg}deg)`;
+}
+
+/* ============================================================
+   CONTACTS
+   ============================================================ */
+function loadContacts() {
+  try { contacts = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+  catch(e) { contacts = []; }
+}
+function saveContacts() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(contacts));
+}
+
+function addContact() {
+  const name  = document.getElementById('newName').value.trim();
+  const raw   = document.getElementById('newPhone').value.trim();
+
+  if (!name)  { alert('נא להזין שם'); return; }
+  if (!raw)   { alert('נא להזין מספר טלפון'); return; }
+
+  const phone = raw.replace(/[\s\-()]/g, '');
+
+  contacts.push({ id: Date.now(), name, phone });
+  saveContacts();
+  renderSettingsContacts();
+  updateContactsWarning();
+
+  document.getElementById('newName').value  = '';
+  document.getElementById('newPhone').value = '';
+}
+
+function removeContact(id) {
+  const c = contacts.find(x => x.id === id);
+  if (c && confirm(`למחוק את "${c.name}"?`)) {
+    contacts = contacts.filter(x => x.id !== id);
+    saveContacts();
+    renderSettingsContacts();
+    updateContactsWarning();
+  }
+}
+
+function renderSettingsContacts() {
+  const el = document.getElementById('settingsContactsList');
+  if (contacts.length === 0) {
+    el.innerHTML = '<p class="no-contacts">לא הוגדרו אנשי קשר עדיין</p>';
+    return;
+  }
+  el.innerHTML = contacts.map(c => `
+    <div class="contact-row">
+      <div style="flex:1">
+        <div class="c-name">📞 ${esc(c.name)}</div>
+        <div class="c-phone">${esc(c.phone)}</div>
+      </div>
+      <button class="del-btn" onclick="removeContact(${c.id})" title="מחק">🗑️</button>
+    </div>
+  `).join('');
+}
+
+function updateContactsWarning() {
+  document.getElementById('noContactsBanner').style.display =
+    contacts.length === 0 ? 'block' : 'none';
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ============================================================
+   BUILD MESSAGE
+   ============================================================ */
+function buildMessage(type) {
+  const now    = new Date();
+  const date   = now.toLocaleDateString('he-IL', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+  const time   = now.toLocaleTimeString('he-IL', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+  const lines  = [];
+
+  if (type === 'ok') {
+    lines.push('✅ הכל בסדר אצלי');
+  } else {
+    lines.push('🆘 מצב חרום! זקוק לעזרה!');
+    lines.push('אנא שלחו עזרה מיידית!');
+  }
+
+  lines.push('');
+  lines.push(`📅 ${date}`);
+  lines.push(`⏰ שעה: ${time}`);
+
+  if (gpsLat !== null && gpsLng !== null) {
+    lines.push('');
+    lines.push('📍 מיקום GPS:');
+    lines.push(`קו רוחב: ${gpsLat.toFixed(6)}°`);
+    lines.push(`קו אורך: ${gpsLng.toFixed(6)}°`);
+    if (gpsAccuracy) lines.push(`דיוק: ±${Math.round(gpsAccuracy)} מטר`);
+    lines.push('');
+    lines.push('🗺️ פתח במפה:');
+    lines.push(`https://maps.google.com/?q=${gpsLat},${gpsLng}`);
+  } else {
+    lines.push('');
+    lines.push('⚠️ מיקום GPS לא זמין כרגע');
+  }
+
+  if (heading !== null) {
+    const dirs = ['צפון','צפון-מזרח','מזרח','דרום-מזרח','דרום','דרום-מערב','מערב','צפון-מערב'];
+    const dir  = dirs[Math.round(heading / 45) % 8];
+    lines.push('');
+    lines.push(`🧭 כיוון מצפן: ${dir} (${Math.round(heading)}°)`);
+  }
+
+  if (magX !== null) {
+    const str = Math.sqrt(magX*magX + magY*magY + magZ*magZ);
+    lines.push(`🧲 שדה מגנטי: ${str.toFixed(1)} μT`);
+  }
+
+  return lines.join('\n');
+}
+
+/* ============================================================
+   ACTION BUTTONS
+   ============================================================ */
+function handleAction(type) {
+  if (contacts.length === 0) {
+    if (confirm('לא הוגדרו אנשי קשר.\nלעבור להגדרות להוספת מספרי טלפון?')) {
+      showScreen('settingsScreen');
+    }
+    return;
+  }
+
+  activeType = type;
+  activeMsg  = buildMessage(type);
+  openModal(type);
+}
+
+/* ============================================================
+   MODAL
+   ============================================================ */
+function openModal(type) {
+  const modal = document.getElementById('sendModal');
+  const sheet = document.getElementById('modalSheet');
+  const title = document.getElementById('modalTitle');
+  const prev  = document.getElementById('msgPreview');
+  const area  = document.getElementById('sendContactsArea');
+
+  sheet.className = 'modal-sheet ' + (type === 'ok' ? 'modal-ok-style' : 'modal-sos-style');
+  title.textContent = type === 'ok' ? '✅ שלח דיווח – הכל בסדר' : '🆘 שלח דיווח חרום!';
+  prev.textContent  = activeMsg;
+
+  // Build per-contact send buttons
+  area.innerHTML = contacts.length === 0
+    ? '<p class="no-contacts">אין אנשי קשר</p>'
+    : `<p class="contacts-send-title">בחר כיצד לשלוח:</p>` +
+      contacts.map(c => `
+        <div style="margin-bottom:14px">
+          <div class="send-pair-label">📞 ${esc(c.name)}</div>
+          <div class="send-pair">
+            <a href="${smsLink(c.phone, activeMsg)}" class="sbtn sbtn-sms">💬 SMS</a>
+            <a href="${waLink(c.phone, activeMsg)}"  class="sbtn sbtn-wa"  target="_blank">📱 WhatsApp</a>
+          </div>
+        </div>
+      `).join('');
+
+  // Show Web Share button only if supported
+  document.getElementById('shareBtn').style.display =
+    typeof navigator.share === 'function' ? 'flex' : 'none';
+
+  modal.classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('sendModal').classList.remove('open');
+}
+
+function onBackdropClick(e) {
+  if (e.target === document.getElementById('sendModal')) closeModal();
+}
+
+function shareMsg() {
+  if (!navigator.share) return;
+  navigator.share({
+    title: activeType === 'ok' ? 'מגן – הכל בסדר' : 'מגן – מצב חרום',
+    text:  activeMsg
+  }).catch(() => {});
+}
+
+/* ============================================================
+   LINKS
+   ============================================================ */
+function smsLink(phone, msg) {
+  return `sms:${phone}?body=${encodeURIComponent(msg)}`;
+}
+
+function waLink(phone, msg) {
+  // Convert local Israeli number 05X → 9725X
+  let p = phone.replace(/[\s\-()]/g, '');
+  if (p.startsWith('0')) p = '972' + p.slice(1);
+  if (p.startsWith('+')) p = p.slice(1);
+  return `https://wa.me/${p}?text=${encodeURIComponent(msg)}`;
+}
+</script>
+</body>
+</html>
